@@ -3,7 +3,7 @@
 Mathe wieder sicher: kurze Einstufung, persönlicher Kurs, Verstehen und Üben in kleinen Schritten.
 Inoffiziell, von Studierenden für Studierende.
 
-**Online:** https://ilja-kai-health.github.io/mathe-kickstart/
+**Online:** https://kaihealth25.github.io/mathe-kickstart/
 
 Der Fortschritt bleibt im eigenen Browser gespeichert. Über „Fortschritt sichern“ im Menü gibt es einen Code,
 mit dem man den Stand sichern oder aufs Handy mitnehmen kann. Tipp fürs iPhone: Seite über „Teilen → Zum Home-Bildschirm“ ablegen.
