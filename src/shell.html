@@ -1,0 +1,63 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-32.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mathe">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Mathe Kickstart</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Mathe wieder sicher: kurze Einstufung, persönlicher Kurs, Verstehen und Üben in kleinen Schritten.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+@font-face { font-family: "Departure Mono"; src: url(data:font/woff2;base64,{{DEPARTURE}}) format("woff2"); font-weight: 400; font-display: swap; }
+{{CSS}}
+</style>
+<!-- BODY -->
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <filter id="rgb" x="-5%" y="0" width="110%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-3" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="gb"/>
+    <feOffset in="gb" dx="3" result="gbs"/>
+    <feBlend in="rs" in2="gbs" mode="multiply"/>
+  </filter>
+  <filter id="rgb-soft" x="-5%" y="0" width="110%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-1.2" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="gb"/>
+    <feOffset in="gb" dx="1.2" result="gbs"/>
+    <feBlend in="rs" in2="gbs" mode="multiply"/>
+  </filter>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#start">Mathe<span>Kickstart</span></a>
+    <div class="end">
+      <span class="streak px" id="streak"></span>
+      <button class="avatar" id="avatarBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Menü"></button>
+    </div>
+    <div class="menu" id="menu" hidden></div>
+  </div>
+</header>
+<main id="mainWrap"><div id="main"></div></main>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  svg: { fontCache: 'global' },
+  options: { enableMenu: false },
+  startup: { typeset: false, ready() { MathJax.startup.defaultReady(); MathJax.startup.promise.then(() => window.__mjReady && window.__mjReady()); } }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js" async></script>
+<script>
+{{JS}}
+</script>
