@@ -372,7 +372,7 @@ TOPICS.push({
           sol: [T`${m(a.map((x, i) => `${par(x)}\\cdot ${par(b[i])}`).join('+') + ' = ' + d)}`] }; }
       // b = (b1, b2, t), finde t mit a·b = 0
       const b1 = R(-4, 4), b2 = R(-4, 4); const t = new Q(-(a[0] * b1 + a[1] * b2), a[2]);
-      return { q: T`Für welches ${m('t')} stehen ${m(T`\vec a=${vec(a)}`)} und ${m(T`\vec b=\begin{pmatrix}${b1}\${'\\'+(b2)}\\t\end{pmatrix}`)} senkrecht aufeinander?`, ans: numA(t, t.tex()), hint: 'Senkrecht ⇔ Skalarprodukt = 0',
+      return { q: T`Für welches ${m('t')} stehen ${m(T`\vec a=${vec(a)}`)} und ${m(T`\vec b=\begin{pmatrix}${b1}\\${b2}\\t\end{pmatrix}`)} senkrecht aufeinander?`, ans: numA(t, t.tex()), hint: 'Senkrecht ⇔ Skalarprodukt = 0',
         sol: [T`${m(T`${par(a[0])}\cdot${par(b1)} + ${par(a[1])}\cdot${par(b2)} + ${par(a[2])}\,t = 0`)}`, T`${m(T`${a[0] * b1 + a[1] * b2} ${sgn(a[2])}t=0`)} ⇒ ${m('t=' + t.tex())}`] };
     } },
     { id: 'winkelvek', name: 'Winkel zwischen Vektoren', fn() {
@@ -392,7 +392,7 @@ TOPICS.push({
       const a = [R(-3, 3), R(-3, 3), R(-3, 3)], b = [R(-3, 3), R(-3, 3), R(-3, 3)];
       const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
       return { q: T`Berechne ${m(T`${vec(a)}\times${vec(b)}`)}. <span class="muted">Eingabe z. B. 1; -2; 3</span>`, ans: tupA(c, vec(c)), input: 'tupel', hint: 'Formel: (a₂b₃ − a₃b₂ ; a₃b₁ − a₁b₃ ; a₁b₂ − a₂b₁)',
-        sol: [T`${m(T`\begin{pmatrix}${par(a[1])}\cdot${par(b[2])}-${par(a[2])}\cdot${par(b[1])}\${'\\'+(par(a[2]))}\cdot${par(b[0])}-${par(a[0])}\cdot${par(b[2])}\${'\\'+(par(a[0]))}\cdot${par(b[1])}-${par(a[1])}\cdot${par(b[0])}\end{pmatrix}=${vec(c)}`)}`] };
+        sol: [T`${m(T`\begin{pmatrix}${par(a[1])}\cdot${par(b[2])}-${par(a[2])}\cdot${par(b[1])}\\${par(a[2])}\cdot${par(b[0])}-${par(a[0])}\cdot${par(b[2])}\\${par(a[0])}\cdot${par(b[1])}-${par(a[1])}\cdot${par(b[0])}\end{pmatrix}=${vec(c)}`)}`] };
     } },
     { id: 'gerade3d', name: 'Punkt auf Gerade', fn() {
       const p = [R(-3, 3), R(-3, 3), R(-3, 3)], u = [Rnz(-3, 3), R(-3, 3), Rnz(-3, 3)], t = Rnz(-3, 4);

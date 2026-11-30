@@ -54,10 +54,16 @@ window.MathJax = {
   tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
   svg: { fontCache: 'global' },
   options: { enableMenu: false },
-  startup: { typeset: false, ready() { MathJax.startup.defaultReady(); MathJax.startup.promise.then(() => window.__mjReady && window.__mjReady()); } }
+  startup: { typeset: false, ready() { MathJax.startup.defaultReady(); MathJax.startup.promise.then(() => { window.__mjState = 'ok'; window.__mjReady && window.__mjReady(); }); } }
 };
+// Mehrere Quellen nacheinander; fallen alle aus, übernimmt die eingebaute Reserve (mathml.js)
+(function load(urls) {
+  if (!urls.length) { window.__mjState = 'fail'; window.__mjFail && window.__mjFail(); return; }
+  const s = document.createElement('script'); s.src = urls[0]; s.async = true;
+  s.onerror = () => { s.remove(); load(urls.slice(1)); };
+  document.head.appendChild(s);
+})(['https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js', 'https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js', 'https://unpkg.com/mathjax@3.2.2/es5/tex-svg.js']);
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js" async></script>
 <script>
 {{JS}}
 </script>

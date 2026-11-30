@@ -176,6 +176,9 @@ textarea.code:focus { outline: none; border-color: var(--link); background: #fff
 table.mini { border-collapse: collapse; font-size: 15px; display: block; overflow-x: auto; max-width: 100%; }
 table.mini td, table.mini th { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: center; }
 table.mini th { font-weight: 600; }
+math { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", math, serif; font-size: 1.1em; }
+mjx-container math { font-size: inherit; }
+.mml-block { display: block; overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 4px 0; }
 mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 4px 0; }
 .mjx-wide { display: inline-block !important; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
 
@@ -318,10 +321,16 @@ window.MathJax = {
   tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
   svg: { fontCache: 'global' },
   options: { enableMenu: false },
-  startup: { typeset: false, ready() { MathJax.startup.defaultReady(); MathJax.startup.promise.then(() => window.__mjReady && window.__mjReady()); } }
+  startup: { typeset: false, ready() { MathJax.startup.defaultReady(); MathJax.startup.promise.then(() => { window.__mjState = 'ok'; window.__mjReady && window.__mjReady(); }); } }
 };
+// Mehrere Quellen nacheinander; fallen alle aus, übernimmt die eingebaute Reserve (mathml.js)
+(function load(urls) {
+  if (!urls.length) { window.__mjState = 'fail'; window.__mjFail && window.__mjFail(); return; }
+  const s = document.createElement('script'); s.src = urls[0]; s.async = true;
+  s.onerror = () => { s.remove(); load(urls.slice(1)); };
+  document.head.appendChild(s);
+})(['https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js', 'https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js', 'https://unpkg.com/mathjax@3.2.2/es5/tex-svg.js']);
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js" async></script>
 <script>
 /* ============================================================
    core.js – Zufall, exakte Brüche, Formel-Parser, Antwortprüfung
@@ -727,12 +736,133 @@ function checkAnswer(ans, input) {
 
 ;
 /* ============================================================
+   mathml.js – Reserve-Darstellung ohne Internet: TeX → MathML
+   Springt ein, wenn MathJax nicht (rechtzeitig) lädt, z. B. weil
+   das Netz das CDN blockiert. Deckt die hier genutzten Befehle ab.
+   ============================================================ */
+const TexML = (() => {
+  const OP = { cdot: '·', times: '×', pm: '±', mp: '∓', le: '≤', leq: '≤', ge: '≥', geq: '≥', neq: '≠', ne: '≠', lt: '<', gt: '>', approx: '≈', equiv: '≡', in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', cup: '∪', cap: '∩', setminus: '∖', to: '→', mapsto: '↦', Rightarrow: '⇒', Leftrightarrow: '⇔', iff: '⟺', implies: '⟹', wedge: '∧', vee: '∨', neg: '¬', perp: '⊥', parallel: '∥', mid: '∣', circ: '∘', int: '∫', sum: '∑', prod: '∏', colon: ':', '{': '{', '}': '}', '|': '‖', lbrace: '{', rbrace: '}', langle: '⟨', rangle: '⟩', vert: '|' };
+  const ID = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', epsilon: 'ϵ', varepsilon: 'ε', lambda: 'λ', mu: 'μ', pi: 'π', rho: 'ρ', sigma: 'σ', varphi: 'φ', phi: 'ϕ', omega: 'ω', Omega: 'Ω', theta: 'θ', infty: '∞', emptyset: '∅', varnothing: '∅', triangle: '△', dots: '…', ldots: '…', cdots: '⋯', forall: '∀', exists: '∃', '%': '%', '$': '$', '#': '#', '&': '&amp;', _: '_' };
+  const FN = new Set('sin cos tan cot arcsin arccos arctan ln lg log exp lim det max min gcd sup inf'.split(' '));
+  const SP = { ',': 0.17, ':': 0.22, ';': 0.28, ' ': 0.3, quad: 1, qquad: 2, '!': -0.17 };
+  const esc = (s) => s.replace(/&(?!amp;|lt;|gt;)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const FENCE = new Set('()[]{}|‖⟨⟩'.split(''));
+  const unknown = new Set();
+
+  function tokens(s) {
+    return s.match(/\\[a-zA-Z]+|\\[\s\S]|\d+(?:(?:\{,\}|\.)\d+)*|\s+|[\s\S]/g) || [];
+  }
+  function toMathML(tex, display) {
+    const t = tokens(tex); let i = 0;
+    const ws = () => { while (i < t.length && /^\s+$/.test(t[i])) i++; };
+    const row = (a) => (a.length === 1 ? a[0] : `<mrow>${a.join('')}</mrow>`);
+    const op = (c) => `<mo${FENCE.has(c) ? ' stretchy="false" lspace="0" rspace="0"' : ''}>${esc(c)}</mo>`;
+    const raw = () => { // {…} als Rohtext
+      ws(); if (t[i] !== '{') return t[i++] || ''; i++; let d = 1, s = '';
+      while (i < t.length) { if (t[i] === '{') d++; else if (t[i] === '}' && --d === 0) { i++; break; } s += t[i++]; }
+      return s;
+    };
+    const arg = () => { ws(); if (t[i] === '{') { i++; const r = seq((x) => x === '}'); i++; return row(r); } if (/^\d\d/.test(t[i] || '')) { const c = t[i][0]; t[i] = t[i].slice(1); return `<mn>${c}</mn>`; } const a = atom(); return a ? a.h : '<mrow></mrow>'; };
+    const delim = () => { ws(); const x = t[i++] || '.'; return x === '.' ? '' : x[0] === '\\' ? OP[x.slice(1)] || x.slice(1) : x; };
+    const stretch = (c) => (c ? `<mo stretchy="true" fence="true" lspace="0" rspace="0">${esc(c)}</mo>` : '');
+    function env(name) {
+      let cols = null; if (name === 'array') cols = raw();
+      const rows = [[]];
+      for (;;) {
+        rows[rows.length - 1].push(row(seq((x) => x === '&' || x === '\\\\' || x === '\\end')));
+        const x = t[i++]; if (x === '\\\\') rows.push([]); else if (x !== '&') break;
+      }
+      if (t[i - 1] === '\\end') raw();
+      const bar = cols ? cols.indexOf('|') : -1;
+      const align = (c) => (name === 'aligned' ? (c % 2 ? 'left' : 'right') : name === 'cases' ? 'left' : cols ? ({ r: 'right', l: 'left' }[cols.replace(/\|/g, '')[c]] || 'center') : 'center');
+      const pad = name === 'aligned' ? '.2em 0' : '.15em .4em';
+      const tab = `<mtable${name === 'aligned' ? ' displaystyle="true"' : ''}>${rows.filter((r) => !(r.length === 1 && r[0] === '<mrow></mrow>')).map((r) => `<mtr>${r.map((c, k) => `<mtd style="text-align:${align(k)};padding:${pad}${bar > 0 && k === bar ? ';border-left:1px solid' : ''}">${c}</mtd>`).join('')}</mtr>`).join('')}</mtable>`;
+      const f = { pmatrix: ['(', ')'], bmatrix: ['[', ']'], vmatrix: ['|', '|'], cases: ['{', ''] }[name];
+      return f ? `<mrow>${stretch(f[0])}${tab}${stretch(f[1])}</mrow>` : tab;
+    }
+    function atom() {
+      const x = t[i++];
+      if (x === undefined) return null;
+      if (/^\s+$/.test(x)) return null;
+      if (/^\d/.test(x)) return { h: `<mn>${x.replace('{,}', ',')}</mn>` };
+      if (/^[a-zA-Z]$/.test(x)) return { h: `<mi>${x}</mi>` };
+      if (x === '{') { const r = seq((y) => y === '}'); i++; return { h: row(r) }; }
+      if (x === '-') return { h: '<mo>−</mo>' };
+      if (x === '~') return { h: '<mspace width=".3em"></mspace>' };
+      if (x[0] !== '\\') return { h: /^[äöüÄÖÜß]$/.test(x) ? `<mi>${x}</mi>` : op(x) };
+      const c = x.slice(1);
+      if (c in SP) return { h: `<mspace width="${SP[c]}em"></mspace>` };
+      switch (c) {
+        case 'frac': case 'tfrac': case 'dfrac': { const a = arg(), b = arg(); const f = `<mfrac>${a}${b}</mfrac>`; return { h: c === 'tfrac' ? `<mstyle displaystyle="false">${f}</mstyle>` : c === 'dfrac' ? `<mstyle displaystyle="true">${f}</mstyle>` : f }; }
+        case 'binom': { const a = arg(), b = arg(); return { h: `<mrow>${stretch('(')}<mfrac linethickness="0">${a}${b}</mfrac>${stretch(')')}</mrow>` }; }
+        case 'sqrt': { ws(); if (t[i] === '[') { i++; const n = row(seq((y) => y === ']')); i++; return { h: `<mroot>${arg()}${n}</mroot>` }; } return { h: `<msqrt>${arg()}</msqrt>` }; }
+        case 'text': case 'mathrm': case 'operatorname': return { h: `<mtext>${esc(raw()).replace(/ /g, '\u00a0')}</mtext>` };
+        case 'mathbb': { const r = raw(); return { h: `<mi mathvariant="normal">${{ R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ' }[r] || r}</mi>` }; }
+        case 'vec': return { h: `<mover accent="true">${arg()}<mo stretchy="false">→</mo></mover>` };
+        case 'overline': case 'bar': return { h: `<mover accent="true">${arg()}<mo stretchy="true">‾</mo></mover>` };
+        case 'left': { const l = delim(); const r = seq((y) => y === '\\right'); i++; const e = delim(); return { h: `<mrow>${stretch(l)}${r.join('')}${stretch(e)}</mrow>` }; }
+        case 'big': case 'Big': case 'bigl': case 'bigr': return { h: `<mo stretchy="false" lspace="0" rspace="0" style="font-size:1.2em">${esc(delim())}</mo>` };
+        case 'begin': return { h: env(raw()) };
+        case 'displaystyle': case 'limits': case 'nolimits': return null;
+        case 'not': { const a = atom(); return { h: a ? a.h.replace(/<\/mo>/, '̸</mo>') : '' }; }
+      }
+      if (FN.has(c)) return { h: `<mi mathvariant="normal">${c}</mi>`, fn: true, under: /^(lim|max|min|sup|inf)$/.test(c) };
+      if (c in OP) return { h: op(OP[c]), under: c === 'sum' || c === 'prod', fn: c === 'neg' ? false : undefined };
+      if (c in ID) return { h: `<mi mathvariant="normal">${ID[c]}</mi>` };
+      unknown.add(c); return { h: `<mtext>${esc(c)}</mtext>` };
+    }
+    function seq(stop) {
+      const out = [];
+      for (;;) {
+        ws(); if (i >= t.length || stop(t[i])) break;
+        let a = null;
+        if (t[i] !== '^' && t[i] !== '_' && t[i] !== "'") { const n = i; a = atom(); if (!a) { if (i === n) i++; continue; } } else a = { h: '<mrow></mrow>' };
+        let sub = null, sup = null, prime = '';
+        for (;;) {
+          ws();
+          if (t[i] === "'") { i++; prime += '′'; } else if (t[i] === '^') { i++; sup = arg(); } else if (t[i] === '_') { i++; sub = arg(); } else break;
+        }
+        if (prime) sup = sup ? `<mrow><mo lspace="0" rspace="0">${prime}</mo>${sup}</mrow>` : `<mo lspace="0" rspace="0">${prime}</mo>`;
+        const u = a.under && display;
+        let h = a.h;
+        if (sub && sup) h = u ? `<munderover>${h}${sub}${sup}</munderover>` : `<msubsup>${h}${sub}${sup}</msubsup>`;
+        else if (sub) h = u || a.under && a.fn ? `<munder>${h}${sub}</munder>` : `<msub>${h}${sub}</msub>`;
+        else if (sup) h = u ? `<mover>${h}${sup}</mover>` : `<msup>${h}${sup}</msup>`;
+        // Minus/Plus am Anfang oder nach Operator ist ein Vorzeichen (ohne Abstand)
+        const prev = out[out.length - 1];
+        if (/^<mo>[−+±]<\/mo>$/.test(h) && (!prev || /^<mspace/.test(prev) || (/<\/mo>$/.test(prev) && !/>[)\]}|]<\/mo>$/.test(prev)))) h = h.replace('<mo>', '<mo form="prefix" lspace="0" rspace="0">');
+        out.push(h);
+        if (a.fn) { ws(); if (i < t.length && !/^[(\[^_)}&=+|;,\]]$/.test(t[i]) && t[i][0] !== '\\' || /^\\(frac|sqrt|pi|alpha|beta|gamma|varphi|left|sin|cos|tan|ln|lg|log)$/.test(t[i] || '')) out.push('<mspace width=".17em"></mspace>'); }
+      }
+      return out;
+    }
+    const body = seq(() => false).join('');
+    return `<math${display ? ' display="block"' : ''}><mrow>${body}</mrow></math>`;
+  }
+  const RE = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g;
+  function render(el) {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); const nodes = [];
+    while (w.nextNode()) if (/\\[(\[]/.test(w.currentNode.data)) nodes.push(w.currentNode);
+    nodes.forEach((n) => {
+      const tpl = document.createElement('template'); let html = '', last = 0;
+      n.data.replace(RE, (all, a, b, pos) => {
+        html += esc(n.data.slice(last, pos)); last = pos + all.length;
+        try { html += b === undefined ? toMathML(a, false) : `<span class="mml-block">${toMathML(b, true)}</span>`; } catch (e) { html += esc(all); }
+      });
+      tpl.innerHTML = html + esc(n.data.slice(last)); n.replaceWith(tpl.content);
+    });
+  }
+  return { toMathML, render, unknown, RE };
+})();
+;
+/* ============================================================
    topics1.js – Arithmetik, Potenzen/Logarithmen, Gleichungen,
                 Ungleichungen, Lineare Gleichungssysteme
    ============================================================ */
 const T = String.raw;
-const m = (s) => '\\(' + s + '\\)';
-const dm = (s) => '\\[' + s + '\\]';
+// „<“ maskieren, sonst hält der Browser z. B. „<x“ für ein HTML-Tag und verschluckt die Formel
+const m = (s) => '\\(' + String(s).replace(/</g, '&lt;') + '\\)';
+const dm = (s) => '\\[' + String(s).replace(/</g, '&lt;') + '\\]';
 const numA = (value, show, extra = {}) => ({ type: 'num', value: value instanceof Q ? value.v : value, show, ...extra });
 const setA = (values, show, extra = {}) => ({ type: 'set', values: values.map((v) => (v instanceof Q ? v.v : v)), show, ...extra });
 const tupA = (values, show, extra = {}) => ({ type: 'tuple', values: values.map((v) => (v instanceof Q ? v.v : v)), show, ...extra });
@@ -1693,7 +1823,7 @@ TOPICS.push({
           sol: [T`${m(a.map((x, i) => `${par(x)}\\cdot ${par(b[i])}`).join('+') + ' = ' + d)}`] }; }
       // b = (b1, b2, t), finde t mit a·b = 0
       const b1 = R(-4, 4), b2 = R(-4, 4); const t = new Q(-(a[0] * b1 + a[1] * b2), a[2]);
-      return { q: T`Für welches ${m('t')} stehen ${m(T`\vec a=${vec(a)}`)} und ${m(T`\vec b=\begin{pmatrix}${b1}\${'\\'+(b2)}\\t\end{pmatrix}`)} senkrecht aufeinander?`, ans: numA(t, t.tex()), hint: 'Senkrecht ⇔ Skalarprodukt = 0',
+      return { q: T`Für welches ${m('t')} stehen ${m(T`\vec a=${vec(a)}`)} und ${m(T`\vec b=\begin{pmatrix}${b1}\\${b2}\\t\end{pmatrix}`)} senkrecht aufeinander?`, ans: numA(t, t.tex()), hint: 'Senkrecht ⇔ Skalarprodukt = 0',
         sol: [T`${m(T`${par(a[0])}\cdot${par(b1)} + ${par(a[1])}\cdot${par(b2)} + ${par(a[2])}\,t = 0`)}`, T`${m(T`${a[0] * b1 + a[1] * b2} ${sgn(a[2])}t=0`)} ⇒ ${m('t=' + t.tex())}`] };
     } },
     { id: 'winkelvek', name: 'Winkel zwischen Vektoren', fn() {
@@ -1713,7 +1843,7 @@ TOPICS.push({
       const a = [R(-3, 3), R(-3, 3), R(-3, 3)], b = [R(-3, 3), R(-3, 3), R(-3, 3)];
       const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
       return { q: T`Berechne ${m(T`${vec(a)}\times${vec(b)}`)}. <span class="muted">Eingabe z. B. 1; -2; 3</span>`, ans: tupA(c, vec(c)), input: 'tupel', hint: 'Formel: (a₂b₃ − a₃b₂ ; a₃b₁ − a₁b₃ ; a₁b₂ − a₂b₁)',
-        sol: [T`${m(T`\begin{pmatrix}${par(a[1])}\cdot${par(b[2])}-${par(a[2])}\cdot${par(b[1])}\${'\\'+(par(a[2]))}\cdot${par(b[0])}-${par(a[0])}\cdot${par(b[2])}\${'\\'+(par(a[0]))}\cdot${par(b[1])}-${par(a[1])}\cdot${par(b[0])}\end{pmatrix}=${vec(c)}`)}`] };
+        sol: [T`${m(T`\begin{pmatrix}${par(a[1])}\cdot${par(b[2])}-${par(a[2])}\cdot${par(b[1])}\\${par(a[2])}\cdot${par(b[0])}-${par(a[0])}\cdot${par(b[2])}\\${par(a[0])}\cdot${par(b[1])}-${par(a[1])}\cdot${par(b[0])}\end{pmatrix}=${vec(c)}`)}`] };
     } },
     { id: 'gerade3d', name: 'Punkt auf Gerade', fn() {
       const p = [R(-3, 3), R(-3, 3), R(-3, 3)], u = [Rnz(-3, 3), R(-3, 3), Rnz(-3, 3)], t = Rnz(-3, 4);
@@ -2249,18 +2379,23 @@ TOPICS.unshift({
   const progLabel = (tid) => (done(tid) ? 'Sitzt' : S.mod[tid]?.best ? `Beste Runde ${S.mod[tid].best}/${ROUND}` : S.mod[tid]?.learned ? 'Verstanden, noch nicht geübt' : 'Noch nicht begonnen');
 
   /* ---------- MathJax ---------- */
-  let mjResolve; const mjReady = new Promise((r) => { mjResolve = r; });
-  window.__mjReady = () => mjResolve(true); setTimeout(() => mjResolve(false), 15000);
+  // Kommt MathJax nicht (blockiert, offline, zu langsam), zeigt die eingebaute Reserve (mathml.js) die Formeln.
+  let mjOk = false, mjResolve; const mjWait = new Promise((r) => { mjResolve = r; });
+  window.__mjReady = () => { mjOk = true; mjResolve(); };
+  window.__mjFail = () => mjResolve();
+  if (window.__mjState === 'ok') window.__mjReady(); else if (window.__mjState === 'fail') window.__mjFail();
+  setTimeout(mjResolve, 2500);
   let mjChain = Promise.resolve();
   function typeset(el) {
     if (!el) return Promise.resolve();
-    mjChain = mjChain.then(() => mjReady).then((ok) => {
-      if (!ok || !window.MathJax?.typesetPromise || !el.isConnected) return;
+    mjChain = mjChain.then(() => mjWait).then(() => {
+      if (!el.isConnected) return;
+      if (!mjOk) { TexML.render(el); return; }
       try { MathJax.typesetClear([el]); } catch (e) { /* ok */ }
       return MathJax.typesetPromise([el]).then(() => {
         el.querySelectorAll('mjx-container:not([display="true"])').forEach((c) => { const p = c.parentElement; if (p && c.getBoundingClientRect().width > p.clientWidth + 1) c.classList.add('mjx-wide'); });
       });
-    }).catch((e) => console.warn('MathJax', e));
+    }).catch((e) => { console.warn('MathJax', e); TexML.render(el); });
     return mjChain;
   }
 
@@ -2390,7 +2525,7 @@ TOPICS.unshift({
   }
   function makeItem(tid, g) { const p = g.fn.call(g); const it = { tid, gid: g.id, gname: g.name, p, input: '' }; if (p.ans.type === 'mc') it.perm = shuffle(p.ans.options.map((_, i) => i)); return it; }
   const solHTML = (p) => `<div class="sol"><ol>${(p.sol || []).map((s) => `<li>${s}</li>`).join('')}</ol></div>`;
-  const correctHTML = (p) => (p.ans.type === 'mc' ? p.ans.options[0] : `\\(${p.ans.show}\\)`);
+  const correctHTML = (p) => (p.ans.type === 'mc' ? p.ans.options[0] : m(p.ans.show));
 
   /* ---------- Aufgabenauswahl (Wiederholung + Schwäche) ---------- */
   let lastKeys = [];

@@ -3,8 +3,9 @@
                 Ungleichungen, Lineare Gleichungssysteme
    ============================================================ */
 const T = String.raw;
-const m = (s) => '\\(' + s + '\\)';
-const dm = (s) => '\\[' + s + '\\]';
+// „<“ maskieren, sonst hält der Browser z. B. „<x“ für ein HTML-Tag und verschluckt die Formel
+const m = (s) => '\\(' + String(s).replace(/</g, '&lt;') + '\\)';
+const dm = (s) => '\\[' + String(s).replace(/</g, '&lt;') + '\\]';
 const numA = (value, show, extra = {}) => ({ type: 'num', value: value instanceof Q ? value.v : value, show, ...extra });
 const setA = (values, show, extra = {}) => ({ type: 'set', values: values.map((v) => (v instanceof Q ? v.v : v)), show, ...extra });
 const tupA = (values, show, extra = {}) => ({ type: 'tuple', values: values.map((v) => (v instanceof Q ? v.v : v)), show, ...extra });

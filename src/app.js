@@ -86,18 +86,23 @@
   const progLabel = (tid) => (done(tid) ? 'Sitzt' : S.mod[tid]?.best ? `Beste Runde ${S.mod[tid].best}/${ROUND}` : S.mod[tid]?.learned ? 'Verstanden, noch nicht geübt' : 'Noch nicht begonnen');
 
   /* ---------- MathJax ---------- */
-  let mjResolve; const mjReady = new Promise((r) => { mjResolve = r; });
-  window.__mjReady = () => mjResolve(true); setTimeout(() => mjResolve(false), 15000);
+  // Kommt MathJax nicht (blockiert, offline, zu langsam), zeigt die eingebaute Reserve (mathml.js) die Formeln.
+  let mjOk = false, mjResolve; const mjWait = new Promise((r) => { mjResolve = r; });
+  window.__mjReady = () => { mjOk = true; mjResolve(); };
+  window.__mjFail = () => mjResolve();
+  if (window.__mjState === 'ok') window.__mjReady(); else if (window.__mjState === 'fail') window.__mjFail();
+  setTimeout(mjResolve, 2500);
   let mjChain = Promise.resolve();
   function typeset(el) {
     if (!el) return Promise.resolve();
-    mjChain = mjChain.then(() => mjReady).then((ok) => {
-      if (!ok || !window.MathJax?.typesetPromise || !el.isConnected) return;
+    mjChain = mjChain.then(() => mjWait).then(() => {
+      if (!el.isConnected) return;
+      if (!mjOk) { TexML.render(el); return; }
       try { MathJax.typesetClear([el]); } catch (e) { /* ok */ }
       return MathJax.typesetPromise([el]).then(() => {
         el.querySelectorAll('mjx-container:not([display="true"])').forEach((c) => { const p = c.parentElement; if (p && c.getBoundingClientRect().width > p.clientWidth + 1) c.classList.add('mjx-wide'); });
       });
-    }).catch((e) => console.warn('MathJax', e));
+    }).catch((e) => { console.warn('MathJax', e); TexML.render(el); });
     return mjChain;
   }
 
@@ -227,7 +232,7 @@
   }
   function makeItem(tid, g) { const p = g.fn.call(g); const it = { tid, gid: g.id, gname: g.name, p, input: '' }; if (p.ans.type === 'mc') it.perm = shuffle(p.ans.options.map((_, i) => i)); return it; }
   const solHTML = (p) => `<div class="sol"><ol>${(p.sol || []).map((s) => `<li>${s}</li>`).join('')}</ol></div>`;
-  const correctHTML = (p) => (p.ans.type === 'mc' ? p.ans.options[0] : `\\(${p.ans.show}\\)`);
+  const correctHTML = (p) => (p.ans.type === 'mc' ? p.ans.options[0] : m(p.ans.show));
 
   /* ---------- Aufgabenauswahl (Wiederholung + Schwäche) ---------- */
   let lastKeys = [];

@@ -11,7 +11,7 @@ import pathlib
 
 ROOT = pathlib.Path(__file__).parent
 SRC = ROOT / "src"
-JS_ORDER = ["core.js", "topics1.js", "topics2.js", "topics3.js", "topics0.js", "app.js"]
+JS_ORDER = ["core.js", "mathml.js", "topics1.js", "topics2.js", "topics3.js", "topics0.js", "app.js"]
 
 
 def strip_node_exports(code: str) -> str:

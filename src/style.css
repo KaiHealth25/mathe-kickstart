@@ -155,6 +155,9 @@ textarea.code:focus { outline: none; border-color: var(--link); background: #fff
 table.mini { border-collapse: collapse; font-size: 15px; display: block; overflow-x: auto; max-width: 100%; }
 table.mini td, table.mini th { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: center; }
 table.mini th { font-weight: 600; }
+math { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", math, serif; font-size: 1.1em; }
+mjx-container math { font-size: inherit; }
+.mml-block { display: block; overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 4px 0; }
 mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 4px 0; }
 .mjx-wide { display: inline-block !important; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
 
